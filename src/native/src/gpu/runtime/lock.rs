@@ -1,9 +1,9 @@
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
-/// A persistent sentinel with a process-owned exclusive handle. Dropping it
+/// A persistent sentinel with an exclusive file lock. Dropping the handle
 /// releases ownership; a stale sentinel after a crash never blocks playback.
 pub struct ExclusiveFileLock {
     _file: File,
@@ -47,7 +47,11 @@ impl ExclusiveFileLock {
         #[cfg(windows)]
         {
             use std::os::windows::fs::OpenOptionsExt;
-            options.share_mode(0);
+            use windows::Win32::Foundation::GENERIC_READ;
+
+            // LockFileEx needs only read access. Observers can open the sentinel
+            // even if they share it with readers only.
+            options.access_mode(GENERIC_READ.0);
         }
         let file = match options.open(path) {
             Ok(file) => file,
@@ -55,19 +59,10 @@ impl ExclusiveFileLock {
             Err(error) if matches!(error.raw_os_error(), Some(32 | 33)) => return Ok(None),
             Err(error) => return Err(format!("Open frame generation lock: {error}")),
         };
-        #[cfg(target_os = "linux")]
-        {
-            use std::os::fd::AsRawFd;
-            // SAFETY: The descriptor remains owned by this guard until drop.
-            if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-                let error = std::io::Error::last_os_error();
-                return if error.kind() == std::io::ErrorKind::WouldBlock {
-                    Ok(None)
-                } else {
-                    Err(format!("Lock frame generation: {error}"))
-                };
-            }
+        match file.try_lock() {
+            Ok(()) => Ok(Some(Self { _file: file })),
+            Err(TryLockError::WouldBlock) => Ok(None),
+            Err(TryLockError::Error(error)) => Err(format!("Lock frame generation: {error}")),
         }
-        Ok(Some(Self { _file: file }))
     }
 }

@@ -307,7 +307,7 @@ fn probe(
     let hardware = hardware::detect().ok();
     let wants_framegen = crate::gpu::runtime::SUPPORTED
         && !matches!(input.shader_choice,
-        ShaderChoice::Manual(preset) if preset != ShaderPreset::Fsr)
+            ShaderChoice::Manual(preset) if !preset.supports_framegen())
         && match input.framegen_choice {
             FramegenChoice::Off => false,
             FramegenChoice::On => true,
@@ -549,9 +549,9 @@ impl ffi::PlayerController {
             return;
         };
         let generation = self.gpu.generation;
-        let manual_non_fsr = matches!(self.gpu.shader_choice,
-            ShaderChoice::Manual(preset) if preset != ShaderPreset::Fsr);
-        if manual_non_fsr {
+        let incompatible_shader = matches!(self.gpu.shader_choice,
+            ShaderChoice::Manual(preset) if !preset.supports_framegen());
+        if incompatible_shader {
             if self.gpu.pending_manual_shader {
                 return;
             }
@@ -598,7 +598,7 @@ impl ffi::PlayerController {
                 duration: self.duration,
                 content_kind: kind,
             },
-            self.gpu.filter.is_some() && !manual_non_fsr,
+            self.gpu.filter.is_some() && !incompatible_shader,
             AutoOptions {
                 max_gan_scale: hardware.map_or(0, |profile| profile.max_gan_scale),
             },
@@ -875,17 +875,17 @@ impl ffi::PlayerController {
         let Some(choice) = ShaderChoice::from_id(&choice.to_string()) else {
             return;
         };
-        let manual_non_fsr =
-            matches!(choice, ShaderChoice::Manual(preset) if preset != ShaderPreset::Fsr);
+        let incompatible_shader =
+            matches!(choice, ShaderChoice::Manual(preset) if !preset.supports_framegen());
         let had_filter = self.gpu.active_filter.is_some() || self.gpu.filter.is_some();
-        if manual_non_fsr {
+        if incompatible_shader {
             self.as_mut().rust_mut().gpu.cancel();
             self.as_mut().rust_mut().gpu.framegen_choice = FramegenChoice::Off;
         }
         self.as_mut().rust_mut().gpu.shader_choice = choice;
         self.as_mut().save_preferences();
         if self.media_loaded() {
-            if manual_non_fsr {
+            if incompatible_shader {
                 if had_filter {
                     let generation = self.gpu.generation;
                     self.as_mut().rust_mut().gpu.pending_manual_shader = true;
@@ -933,7 +933,7 @@ impl ffi::PlayerController {
         }
         let gpu = &mut self.as_mut().rust_mut().gpu;
         if choice != FramegenChoice::Off
-            && matches!(gpu.shader_choice, ShaderChoice::Manual(preset) if preset != ShaderPreset::Fsr)
+            && matches!(gpu.shader_choice, ShaderChoice::Manual(preset) if !preset.supports_framegen())
         {
             gpu.shader_choice = if choice == FramegenChoice::On {
                 ShaderChoice::Manual(ShaderPreset::Fsr)

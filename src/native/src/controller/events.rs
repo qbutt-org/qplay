@@ -105,6 +105,7 @@ impl ffi::PlayerController {
                     }
                 }
                 Event::EndFile(error) => {
+                    self.as_mut().cancel_gpu();
                     self.as_mut().rust_mut().download = None;
                     self.as_mut().cancel_subtitle_job();
                     self.as_mut().rust_mut().file_loaded = false;

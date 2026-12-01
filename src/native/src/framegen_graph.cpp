@@ -79,11 +79,12 @@ public:
         {
             const bool fromRgb = source->format.colorFamily == cfRGB;
             api->mapSetInt(args.get(), fromRgb ? "matrix" : "matrix_in", matrix, maReplace);
-            api->mapSetInt(args.get(), fromRgb ? "range" : "range_in", fullRange ? 0 : 1, maReplace);
+            api->mapSetData(args.get(), fromRgb ? "range_s" : "range_in_s",
+                fullRange ? "full" : "limited", -1, dtUtf8, maReplace);
         }
         if (point)
         {
-            api->mapSetInt(args.get(), "range", 0, maReplace);
+            api->mapSetData(args.get(), "range_s", "full", -1, dtUtf8, maReplace);
             api->mapSetData(args.get(), "dither_type", "none", -1, dtUtf8, maReplace);
         }
         return invokeNode("resize", point ? "Point" : "Bicubic", args);

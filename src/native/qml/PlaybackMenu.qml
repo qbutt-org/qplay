@@ -354,12 +354,9 @@ Popup {
                         case "checking": return root.russian ? qsTr("Проверка компонентов…") : qsTr("Checking components…");
                         case "downloading": return (root.russian ? qsTr("Загрузка %1 — %2%") : qsTr("Downloading %1 — %2%")).arg(part).arg(root.backend.framegenProgress);
                         case "installing": return (root.russian ? qsTr("Установка %1…") : qsTr("Installing %1…")).arg(part);
-                        case "waitingGpu": return root.russian ? qsTr("Генерация занята другим окном qplay") : qsTr("Another qplay window is using frame generation");
+                        case "waitingGpu": return root.russian ? qsTr("Ожидание видеокарты…") : qsTr("Waiting for the GPU…");
                         case "waitingInstall": return root.russian ? qsTr("Ожидание установки в другом окне…") : qsTr("Waiting for another installation…");
-                        case "building":
-                            if (root.backend.framegenProgress >= 0)
-                                return (root.russian ? qsTr("Компиляция модели — %1% текущего этапа") : qsTr("Model compilation — %1% of this stage")).arg(root.backend.framegenProgress);
-                            return root.russian ? qsTr("Компиляция модели для этого разрешения…") : qsTr("Compiling the model for this resolution…");
+                        case "building": return root.russian ? qsTr("Подготовка генерации для этого разрешения…") : qsTr("Preparing frame generation for this resolution…");
                         case "starting": return root.russian ? qsTr("Запуск фильтра…") : qsTr("Starting the filter…");
                         case "active": return (root.russian ? qsTr("%1 кадр/с") : qsTr("%1 fps")).arg(Number(root.backend.framegenTarget.toFixed(2)));
                         case "outputTimeout": return root.russian ? qsTr("Фильтр не успел запуститься") : qsTr("The filter timed out");

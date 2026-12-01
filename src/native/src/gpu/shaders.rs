@@ -100,6 +100,10 @@ impl ShaderPreset {
         Self::ALL.into_iter().find(|preset| preset.id() == id)
     }
 
+    pub fn supports_framegen(self) -> bool {
+        matches!(self, Self::Off | Self::Fsr)
+    }
+
     pub fn files(self, quality: ShaderQuality) -> &'static [&'static str] {
         use ShaderPreset::*;
         match (self, quality) {
@@ -295,7 +299,7 @@ pub fn choose_preset(
     options: AutoOptions,
 ) -> ShaderPreset {
     if let ShaderChoice::Manual(preset) = choice {
-        return if frame_generation_active && preset != ShaderPreset::Fsr {
+        return if frame_generation_active && !preset.supports_framegen() {
             ShaderPreset::Fsr
         } else {
             preset

@@ -79,14 +79,15 @@ bool lockAvailable(const char *path)
 {
 #ifdef _WIN32
     const auto file = CreateFileW(widePath(path).c_str(), GENERIC_READ | GENERIC_WRITE,
-        0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-    {
-        require(GetLastError() == ERROR_SHARING_VIOLATION, "Unexpected GPU lock probe error");
-        return false;
-    }
+        FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    require(file != INVALID_HANDLE_VALUE, "Open GPU lock probe failed");
+    OVERLAPPED range {};
+    const bool available = LockFileEx(file, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+        0, 1, 0, &range);
+    const auto error = available ? ERROR_SUCCESS : GetLastError();
     CloseHandle(file);
-    return true;
+    require(available || error == ERROR_LOCK_VIOLATION, "Unexpected GPU lock probe error");
+    return available;
 #else
     const int file = open(path, O_CREAT | O_RDWR, 0600);
     require(file >= 0, "Open GPU lock probe failed");

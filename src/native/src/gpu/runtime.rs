@@ -123,7 +123,7 @@ impl Runtime {
             .iter()
             .map(|name| format!("{library}/{name}"))
             .collect();
-        progress("building", "TensorRT", -1);
+        progress("building", "", -1);
         let bytes = tensorrt::build(
             library,
             &resources,
@@ -134,7 +134,6 @@ impl Runtime {
             width,
             height,
             cancel,
-            &mut |percent| progress("building", "TensorRT", percent),
         )?;
         check_cancel(cancel)?;
         let stage = Staging::directory(&self.engine_dir)?;

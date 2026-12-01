@@ -134,45 +134,24 @@ private:
 Logger processLogger;
 #endif
 
-class Progress final : public nvinfer1::IProgressMonitor
+class CancellationMonitor final : public nvinfer1::IProgressMonitor
 {
 public:
-    explicit Progress(const BuildControl &control)
+    explicit CancellationMonitor(const BuildControl &control)
         : m_control {control}
     {
     }
 
-    void phaseStart(const char *name, const char *parent, int32_t steps) noexcept override
-    {
-        if (!parent)
-        {
-            std::lock_guard guard {m_mutex};
-            m_phase = name;
-            m_steps = steps;
-            engine_build_progress(m_control, 0);
-        }
-    }
+    void phaseStart(const char *, const char *, int32_t) noexcept override {}
+    void phaseFinish(const char *) noexcept override {}
 
-    void phaseFinish(const char *name) noexcept override
+    bool stepComplete(const char *, int32_t) noexcept override
     {
-        std::lock_guard guard {m_mutex};
-        if (m_phase == name)
-            m_phase.clear();
-    }
-
-    bool stepComplete(const char *name, int32_t step) noexcept override
-    {
-        std::lock_guard guard {m_mutex};
-        if (m_phase == name && m_steps > 0)
-            engine_build_progress(m_control, static_cast<int>(100LL * (step + 1) / m_steps));
         return !engine_build_cancelled(m_control);
     }
 
 private:
     const BuildControl &m_control;
-    std::mutex m_mutex;
-    std::string m_phase;
-    int32_t m_steps = 0;
 };
 
 std::filesystem::path path(rust::Str value)
@@ -242,7 +221,7 @@ rust::Vec<std::uint8_t> build_engine(rust::Str directory,
     const Library infer {path(directory) / "libnvinfer.so.10", QLibrary::PreventUnloadHint};
     const Library parserLibrary {path(directory) / "libnvonnxparser.so.10"};
 #endif
-    Progress progress {control};
+    CancellationMonitor monitor {control};
     const auto createBuilder = infer.symbol<void *(*)(void *, int32_t)>("createInferBuilder_INTERNAL");
     const auto createRuntime = infer.symbol<void *(*)(void *, int32_t)>("createInferRuntime_INTERNAL");
     const auto createParser = parserLibrary.symbol<void *(*)(void *, void *, int32_t)>("createNvOnnxParser_INTERNAL");
@@ -328,7 +307,7 @@ rust::Vec<std::uint8_t> build_engine(rust::Str directory,
     config->setFlag(nvinfer1::BuilderFlag::kOBEY_PRECISION_CONSTRAINTS);
     config->clearFlag(nvinfer1::BuilderFlag::kTF32);
     config->setBuilderOptimizationLevel(5);
-    config->setProgressMonitor(&progress);
+    config->setProgressMonitor(&monitor);
     if (engine_build_cancelled(control))
         throw std::runtime_error("Engine preparation was cancelled.");
     const std::unique_ptr<nvinfer1::IHostMemory> plan {builder->buildSerializedNetwork(*network, *config)};

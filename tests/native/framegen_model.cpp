@@ -29,11 +29,15 @@ bool gpuLockAvailable()
 #ifdef _WIN32
     const auto path = std::filesystem::u8path(gpuLockPath);
     const auto file = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE,
-        0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE)
-        return GetLastError() != ERROR_SHARING_VIOLATION;
+        return true;
+    OVERLAPPED range {};
+    const bool available = LockFileEx(file, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+        0, 1, 0, &range);
+    const auto error = available ? ERROR_SUCCESS : GetLastError();
     CloseHandle(file);
-    return true;
+    return available || error != ERROR_LOCK_VIOLATION;
 #else
     const int file = open(gpuLockPath.c_str(), O_CREAT | O_RDWR, 0600);
     if (file < 0)
@@ -72,6 +76,14 @@ const VSFrame *VS_CC modelFrame(int n, int reason, void *instance, void **,
         {
             api->freeFrame(left);
             api->setFilterError("The native timepoint mask differs from the rational timeline.", context);
+            return nullptr;
+        }
+        // The legal fixture's first luma sample is limited-range black (16).
+        const float black = *reinterpret_cast<const float *>(api->getReadPtr(left, 0));
+        if (n == 1 && std::abs(black) > 0.001f)
+        {
+            api->freeFrame(left);
+            api->setFilterError("Limited-range black did not reach the model as RGB black.", context);
             return nullptr;
         }
         return left;
