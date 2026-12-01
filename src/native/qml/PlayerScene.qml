@@ -66,8 +66,6 @@ Item {
 
     TapHandler {
         enabled: root.backend.mediaLoaded
-        exclusiveSignals: TapHandler.SingleTap | TapHandler.DoubleTap
-        onSingleTapped: root.backend.togglePause()
         onDoubleTapped: root.fullscreenRequested()
     }
 
@@ -123,19 +121,7 @@ Item {
                 if (dragged)
                     root.backend.cancelSubtitlePosition(startPosition);
             }
-            onClicked: {
-                if (!dragged)
-                    subtitleClick.restart();
-            }
-            onDoubleClicked: {
-                subtitleClick.stop();
-                root.fullscreenRequested();
-            }
-            Timer {
-                id: subtitleClick
-                interval: Application.styleHints.mouseDoubleClickInterval
-                onTriggered: root.backend.togglePause()
-            }
+            onDoubleClicked: root.fullscreenRequested()
         }
     }
 
